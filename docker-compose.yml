@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  # Database Service
+  mongodb:
+    image: mongo:6.0
+    container_name: placement_prep_db
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - placement_network
+    restart: always
+
+  # Backend Express Server
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: placement_prep_backend
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - MONGODB_URI=mongodb://mongodb:27017/placement_prep
+      - JWT_SECRET=super_secure_placement_agent_secret_key_123
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - NODE_ENV=production
+    depends_on:
+      - mongodb
+    networks:
+      - placement_network
+    restart: always
+
+  # Frontend Nginx Server
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: placement_prep_frontend
+    ports:
+      - "3000:80"
+    networks:
+      - placement_network
+    depends_on:
+      - backend
+    restart: always
+
+volumes:
+  mongo_data:
+
+networks:
+  placement_network:
+    driver: bridge
